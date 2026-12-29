@@ -1,5 +1,19 @@
 # 🎙️ Speech Emotion Recognition using CNN-BiLSTM
 
+**[Live Demo](https://ishank2301.github.io/CodeAlpha_EmotionRecognitionFromSpeech/)**
+
+## Browser feature lab
+
+Explore RMS amplitude and zero-crossing rate on a synthetic noise signal or a local WAV. The browser demo previews preprocessing only. It does not classify emotions or upload audio. Choose a 16-bit PCM WAV up to 8 MiB, mono or stereo, sampled at 8–96 kHz.
+
+The ES modules use the Web Audio API to resample to 22,050 Hz. The lab averages channels, trims or zero-pads to three seconds, then computes 130 centered frames with 2,048 samples per frame and a 512-sample hop. The RMS window uses zero padding and the zero-crossing window repeats boundary samples. Browser resampling can differ slightly from librosa.
+
+Serve the static files with `python -m http.server 8000 --bind 127.0.0.1 --directory web` and visit [localhost](http://127.0.0.1:8000). No API keys, environment variables, training data or Python dependencies are needed for this demo. Run `node --test features.test.mjs` with Node 22 or newer. Publish only the contents of `web/` to the `gh-pages` branch.
+
+## Local model application
+
+The separate Streamlit application requires the training data, Keras model and fitted preprocessing artifacts. Install the dependencies in a virtual environment with `python -m pip install -r requirements.txt`, follow the RAVDESS setup below, run `python train.py` and start `streamlit run app.py`. No external API key is needed.
+
 A Deep Learning based Speech Emotion Recognition (SER) system that classifies human emotions from speech audio using acoustic feature extraction and a CNN-BiLSTM neural network architecture.
 
 ---
@@ -18,7 +32,7 @@ The extracted features are processed using a hybrid:
 
 architecture to capture both local acoustic patterns and temporal dependencies in speech signals.
 
-The model is trained on the RAVDESS emotional speech dataset and deployed through an interactive Streamlit web application.
+The model is trained on the RAVDESS emotional speech dataset and runs locally through Streamlit after training.
 
 ---
 
