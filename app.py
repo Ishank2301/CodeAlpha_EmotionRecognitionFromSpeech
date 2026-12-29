@@ -243,10 +243,17 @@ with col_result:
             st.stop()
 
         with st.spinner("Extracting features & running inference..."):
-            audio_bytes = uploaded_file.read()
-            y = load_audio_bytes(audio_bytes)
-            X = preprocess_for_model(y, artifacts["scaler"], artifacts["max_len"])
-            result = predict_emotion(X, artifacts)
+            audio_bytes = uploaded_file.getvalue()
+            if not audio_bytes or len(audio_bytes) > 10 * 1024 * 1024:
+                st.error("Choose a nonempty recording up to 10 MiB.")
+                st.stop()
+            try:
+                y = load_audio_bytes(audio_bytes)
+                X = preprocess_for_model(y, artifacts["scaler"], artifacts["max_len"])
+                result = predict_emotion(X, artifacts)
+            except (ValueError, OSError, RuntimeError, EOFError):
+                st.error("Unable to process the recording. Try a valid WAV file and check the model files.")
+                st.stop()
 
         emotion = result["emotion"]
         conf = result["confidence"]
