@@ -1,0 +1,8 @@
+{
+  "framework": "fastapi",
+  "functions": {
+    "main.py": {
+      "includeFiles": "{index.html,classifier.tflite,report.sqlite}"
+    }
+  }
+}

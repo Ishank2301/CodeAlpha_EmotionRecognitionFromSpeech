@@ -1,6 +1,25 @@
 # 🎙️ Speech Emotion Recognition using CNN-BiLSTM
 
-**[Live Demo](https://ishank2301.github.io/CodeAlpha_EmotionRecognitionFromSpeech/)**
+**[Live Demo](https://ishank-speech-lab.vercel.app/)** | [Health](https://ishank-speech-lab.vercel.app/api/health) | [Metrics](https://ishank-speech-lab.vercel.app/api/metrics)
+
+The hosted application runs the trained CNN-BiLSTM with attention using LiteRT. The public health check executes a zero tensor. SQLite stores per-epoch training and validation accuracy, the eight labels and fitted scaling statistics. Owner-authorized inference sends the first three seconds of mono audio at 22,050 Hz to the server, where librosa extracts the same 262 features across 130 frames as the local training pipeline.
+
+## Prepare a private deployment
+
+Use a trusted local training environment containing the original H5, fitted scaler, label encoder and training log. The converter checks three inputs against Keras before writing the LiteRT file.
+
+```sh
+python inference/convert.py models/ser_model.h5 ../speech.tflite
+python inference/prepare.py . ../speech-release ../speech.tflite
+```
+
+Deploy only the new release directory to Vercel. Keep the sibling `.key` file private and outside source control. The server checks a digest of its random key before accepting any input. To rotate it, prepare a new release and retire the previous deployment. For local testing, install the release's requirements in a Python 3.12 virtual environment and run `python -m uvicorn main:app` from the release directory.
+
+Inputs are processed in memory without application storage. Use only non-sensitive material you have permission to process. Class scores describe dataset labels and cannot determine how someone feels.
+
+## Offline companion
+
+**[Static demo](https://ishank2301.github.io/CodeAlpha_EmotionRecognitionFromSpeech/)**
 
 ## Browser feature lab
 

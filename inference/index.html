@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Speech emotion · Model lab</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f3ed;color:#162d31;font:16px/1.55 system-ui;margin:auto;padding:5vh 5vw;max-width:1080px}
+header{border-block:2px solid #162d31;padding:12px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.035em}h1{font-size:clamp(42px,7vw,78px);margin:32px 0 16px}
+h2{font-size:30px;margin:0 0 22px}p{max-width:65ch}main{display:grid;gap:2em;grid-template-columns:1fr 1fr;margin-top:34px}
+article{min-width:0;background:white;border-radius:20px;padding:clamp(18px,3vw,30px)}
+input,button{display:block;max-width:100%;width:100%;font:inherit;border-radius:8px;padding:10px;border:1px solid #acc4be;margin:6px 0 18px}
+button{cursor:pointer;background:#14564e;color:white;font-weight:600;border:0}button:disabled{opacity:.55}label{font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:right;padding:10px 3px;border-bottom:1px solid #d4e0dc}td:first-child,th:first-child{text-align:left;overflow-wrap:anywhere}
+a{color:#14564e}#status{font-size:14px}#result{color:#14665b;font-weight:600}small{display:block;margin-bottom:8px}
+@media(max-width:760px){main{grid-template-columns:1fr}}</style></head>
+<body><header><b>MODEL LAB / RAVDESS</b><a id="status" href="/api/health">Checking model…</a></header>
+<h1>Speech emotion</h1><p>Explore how the classifier scores dataset labels. Scores cannot tell you how a person feels. Use only material you have permission to process.</p>
+<main><article><h2>Private inference</h2><p>Select a short WAV clip. The browser sends the first three seconds as mono audio. The server processes it in memory without saving it.</p>
+<label>Owner key<input type="password" autocomplete="off" id="key" maxlength="64"></label>
+<label>Voice clip<input type="file" id="file" accept=".wav"></label>
+<button id="submit">Run classifier</button><output id="result" role="status"></output><table id="scores"></table></article>
+<article><h2>Training history</h2><p>Training and validation accuracy by epoch, from the saved training log.</p>
+<table id="metrics"></table></article></main>
+<script>
+const el = id => document.getElementById(id)
+const pct = value => (100 * value).toFixed(2)+'%'
+function row(table, data, head=false){
+ const tr=el(table).insertRow()
+ data.forEach(value=>{const cell=document.createElement(head?'th':'td');cell.textContent=value;tr.appendChild(cell)})
+}
+async function load(){
+ try{
+  const health=await fetch('/api/health').then(r=>r.json())
+  if(health.status!=='ok')throw Error()
+  el('status').textContent=health.runtime+' · '+health.classes+' labels online'
+  const data=await fetch('/api/metrics').then(r=>r.json())
+  row('metrics',['Epoch','Train','Validation'],true)
+  data.forEach(m=>row('metrics',[m.id+1,pct(m.accuracy),pct(m.validation)]))
+ }catch{el('status').textContent='Service unavailable'}
+}
+load()
+async function prepare(file){
+ const context=new OfflineAudioContext(1,66150,22050)
+ const audio=await context.decodeAudioData(await file.arrayBuffer())
+ const source=context.createBufferSource()
+ source.buffer=audio
+ source.connect(context.destination)
+ source.start()
+ return (await context.startRendering()).getChannelData(0)
+}
+el('submit').onclick=async()=>{
+ const display=el('result')
+ el('scores').replaceChildren()
+ el('submit').disabled=true
+ try{
+  const file=el('file').files[0]
+  if(!file || file.size>8388608)throw Error('Choose a file up to 8 MiB.')
+  const headers={Authorization:'Bearer '+el('key').value.trim(),'Content-Type':'application/octet-stream'}
+  display.textContent='Verifying access…'
+  const access=await fetch('/api/access',{method:'POST',headers})
+  if(!access.ok)throw Error('Access denied. Check the owner key.')
+  display.textContent='Computing scores…'
+  const body=await prepare(file)
+  const res=await fetch('/api/predict',{method:'POST',headers,body})
+  if(!res.ok)throw Error('Inference failed. Check the input and retry.')
+  const scores=Object.entries(await res.json()).sort((a,b)=>b[1]-a[1])
+  display.textContent='Highest score · '+scores[0][0]
+  scores.forEach(([label,value])=>row('scores',[label,pct(value)]))
+ }catch(e){display.textContent=e.message}
+ finally{el('submit').disabled=false;el('key').value='';el('file').value=''}
+}
+</script></body></html>

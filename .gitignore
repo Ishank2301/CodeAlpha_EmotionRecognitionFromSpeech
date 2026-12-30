@@ -68,3 +68,8 @@ cache/
 
 # TensorFlow
 .tensorboard-info/
+
+# Private inference artifacts
+*.key
+*.tflite
+report.sqlite
