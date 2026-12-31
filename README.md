@@ -4,6 +4,15 @@
 
 The hosted application runs the trained CNN-BiLSTM with attention using LiteRT. The public health check executes a zero tensor. SQLite stores per-epoch training and validation accuracy, the eight labels and fitted scaling statistics. Owner-authorized inference sends the first three seconds of mono audio at 22,050 Hz to the server, where librosa extracts the same 262 features across 130 frames as the local training pipeline.
 
+## Next-stage engineering plan
+
+[Engineering roadmap](ROADMAP.md) · Planned work in delivery order
+
+1. Check the audio contract and model conversion end to end.
+2. Build a private LiteRT image with matched preprocessing artifacts.
+3. Measure cold starts, feature extraction and speaker-held-out quality.
+4. Offer a local check for silence, clipping and truncation.
+
 ## Prepare a private deployment
 
 Use a trusted local training environment containing the original H5, fitted scaler, label encoder and training log. The converter checks three inputs against Keras before writing the LiteRT file.
@@ -124,47 +133,19 @@ Dataset contains:
 
 ## Project Structure
 
-```text
-Speech-Emotion-Recognition/
-
-├── notebooks/
-│   └── SER_Training.ipynb
-
-├── src/
-│   ├── config.py
-│   ├── feature_extraction.py
-│   ├── augment.py
-│   ├── model.py
-│   ├── evaluate.py
-│   └── predict.py
-
-├── models/
-│   ├── ser_model.keras
-│   └── label_encoder.pkl
-
-├── reports/
-│   ├── accuracy_curve.png
-│   ├── loss_curve.png
-│   ├── confusion_matrix.png
-│   └── classification_report.txt
-
-├── app.py
-
-├── requirements.txt
-├── README.md
-└── .gitignore
-```
-
----
+- `src/features/feature_extractor.py` and `src/utils/config.py` define local feature extraction and paths.
+- `train.py` trains the network. `app.py` runs the local Streamlit interface.
+- `inference/` contains the converter, release builder, API and private client.
+- `web/` contains the separate offline feature explorer.
 
 ## Installation
 
 Clone the repository
 
 ```bash
-git clone https://github.com/yourusername/Speech-Emotion-Recognition.git
+git clone https://github.com/Ishank2301/CodeAlpha_EmotionRecognitionFromSpeech.git
 
-cd Speech-Emotion-Recognition
+cd CodeAlpha_EmotionRecognitionFromSpeech
 ```
 
 Create Virtual Environment
@@ -197,21 +178,7 @@ pip install -r requirements.txt
 
 ## Training
 
-Run your training notebook or training script.
-
-Model artifacts will be saved in:
-
-```text
-models/
-```
-
-Generated reports will be saved in:
-
-```text
-reports/
-```
-
----
+Place the authorized RAVDESS speech data in `RAVDESS/audio_speech_actors_01-24/`. Run `python train.py` from the repository root. Check for `models/ser_model.h5` and the files `scaler.pkl`, `label_encoder.pkl` and `training_log.csv` under `RAVDESS/processed/` before preparing a private release. A fresh clone does not include these artifacts.
 
 ## Run Streamlit Application
 
