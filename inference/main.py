@@ -4,6 +4,7 @@ from hashlib import sha256
 from hmac import compare_digest
 from pathlib import Path
 import sqlite3
+from contract import INPUT_SHAPE, LABELS, SIZE, features, validate_artifact
 import threading
 
 from ai_edge_litert.interpreter import Interpreter
@@ -16,10 +17,6 @@ ROOT = Path(__file__).resolve().parent
 DB = (ROOT / "report.sqlite").as_uri() + "?mode=ro&immutable=1"
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 lock = threading.Lock()
-model = Interpreter(model_path=str(ROOT / "classifier.tflite"), num_threads=1)
-model.allocate_tensors()
-source = model.get_input_details()[0]
-target = model.get_output_details()[0]
 
 
 def query(sql):
@@ -28,18 +25,37 @@ def query(sql):
         return [dict(row) for row in db.execute(sql)]
 
 
+labels = [r["label"] for r in query("SELECT label FROM classes ORDER BY idx")]
+stats = query("SELECT idx, mean, scale FROM scaler ORDER BY idx")
+if [r["idx"] for r in stats] != list(range(262)):
+    raise ValueError("Invalid scaler indices")
+means, scales = validate_artifact(labels, [r["mean"] for r in stats], [r["scale"] for r in stats])
+model = Interpreter(model_path=str(ROOT / "classifier.tflite"), num_threads=1)
+model.allocate_tensors()
+source = model.get_input_details()[0]
+target = model.get_output_details()[0]
+if (tuple(source["shape"]) != INPUT_SHAPE or tuple(target["shape"]) != (1, len(LABELS))
+        or source["dtype"] != np.float32 or target["dtype"] != np.float32):
+    raise ValueError("Classifier tensor contract mismatch")
+
+
 def infer(x):
-    with lock:
-        try:
-            model.set_tensor(source["index"], x)
-            model.invoke()
-            scores = model.get_tensor(target["index"])[0]
-        finally:
-            model.set_tensor(source["index"], np.zeros(source["shape"], dtype="float32"))
-    labels = query("SELECT label FROM classes ORDER BY idx")
-    if len(labels) != len(scores) or not np.isfinite(scores).all() or abs(float(scores.sum())-1) > .01:
-        raise HTTPException(503, "Classifier unavailable")
-    return {row["label"]: float(value) for row, value in zip(labels, scores)}
+    if x.shape != INPUT_SHAPE or not np.isfinite(x).all():
+        raise HTTPException(422, "Invalid features")
+    try:
+        with lock:
+            try:
+                model.set_tensor(source["index"], x)
+                model.invoke()
+                scores = model.get_tensor(target["index"])[0]
+            finally:
+                model.set_tensor(source["index"], np.zeros(INPUT_SHAPE, dtype="float32"))
+        if (scores.shape != (len(LABELS),) or not np.isfinite(scores).all()
+                or scores.min() < 0 or scores.max() > 1 or abs(float(scores.sum()) - 1) > .01):
+            raise ValueError("Invalid probabilities")
+    except Exception:
+        raise HTTPException(503, "Classifier unavailable") from None
+    return {label: float(value) for label, value in zip(LABELS, scores)}
 
 
 @app.middleware("http")
@@ -93,35 +109,24 @@ async def predict(request: Request):
     if (request.headers.get("content-type") != "application/octet-stream"
             or request.headers.get("content-length") != str(SIZE)):
         raise HTTPException(422, "Invalid input")
-    payload = await request.body()
+    payload = bytearray()
+    async for chunk in request.stream():
+        if len(payload) + len(chunk) > SIZE:
+            raise HTTPException(422, "Invalid size")
+        payload.extend(chunk)
     if len(payload) != SIZE:
         raise HTTPException(422, "Invalid size")
     x = await run_in_threadpool(preprocess, payload)
     return await run_in_threadpool(infer, x)
 
 
-SIZE = 66150 * 4
-
-
 def preprocess(payload):
     import os
     os.environ.setdefault("NUMBA_CACHE_DIR", "/tmp/numba")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
-    import librosa
-
     y = np.frombuffer(payload, dtype="<f4")
     if not np.isfinite(y).all() or np.max(np.abs(y)) > 4:
         raise HTTPException(422, "Invalid waveform")
-    kwargs = dict(y=y, sr=22050, hop_length=512)
-    mfcc = librosa.feature.mfcc(**kwargs, n_mfcc=40, n_fft=2048)
-    mel = librosa.feature.melspectrogram(**kwargs, n_mels=128)
-    features = np.vstack([
-        mfcc, librosa.feature.delta(mfcc), librosa.feature.delta(mfcc, order=2),
-        librosa.power_to_db(mel, ref=np.max), librosa.feature.chroma_stft(**kwargs),
-        librosa.feature.zero_crossing_rate(y, hop_length=512),
-        librosa.feature.rms(y=y, hop_length=512),
-    ]).T
-    stats = query("SELECT mean, scale FROM scaler ORDER BY idx")
-    means = np.array([s["mean"] for s in stats])
-    scales = np.array([s["scale"] for s in stats])
-    return ((features - means) / scales).astype("float32")[None, :, :]
+    if not np.any(y):
+        raise HTTPException(422, "Silent input")
+    return features(y, means, scales)

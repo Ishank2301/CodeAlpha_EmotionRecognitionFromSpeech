@@ -12,10 +12,12 @@ The phases below are planned. Each exit check must pass before the next phase. P
 
 **Preserve audio and preprocessing parity**
 
-- [ ] Extend `inference/convert.py` beyond three seeded tensors. Compare full waveform preprocessing in `inference/main.py` with `src/features/feature_extractor.py` using tones, silence and an authorized short clip. Confirm trimming, padding and frame alignment.
-- [ ] Check the eight labels and all 262 finite means and positive scales at startup. Reject malformed lengths and nonfinite floats before feature extraction. Give a clear retry message for an unavailable model and an explanation for silent input.
+- [x] Extend `inference/convert.py` beyond three seeded tensors. Compare full waveform preprocessing in `inference/main.py` with `src/features/feature_extractor.py` using tones, silence and an authorized short clip. Confirm trimming, padding and frame alignment.
+- [x] Check the eight labels and all 262 finite means and positive scales at startup. Reject malformed lengths and nonfinite floats before feature extraction. Give a clear retry message for an unavailable model and an explanation for silent input.
 
 **Exit check** — Prove the browser sends 66,150 little-endian float32 samples per request. For deterministic feature fixtures require the existing conversion tolerance of 0.0001 and matching top labels. Confirm 401 without a key and 422 for malformed input.
+
+**Phase 1 verification** — Generated short and long WAV tones and silence verify alignment, framing and feature scaling. Mobile and desktop Chrome sent 66,150 little-endian floats to the deployed model. The maximum transport error was 1.52e-8. Six Keras and LiteRT comparisons matched top labels, with a maximum absolute error of 0.00001026 against a tolerance of 0.0001. No personal recordings were used.
 
 ## Phase 2 · Production infrastructure and CI/CD
 

@@ -45,7 +45,10 @@ async function prepare(file){
  source.buffer=audio
  source.connect(context.destination)
  source.start()
- return (await context.startRendering()).getChannelData(0)
+ const samples=(await context.startRendering()).getChannelData(0)
+ const data=new DataView(new ArrayBuffer(samples.length*4))
+ samples.forEach((sample,index)=>data.setFloat32(index*4,sample,true))
+ return data.buffer
 }
 el('submit').onclick=async()=>{
  const display=el('result')
@@ -57,10 +60,14 @@ el('submit').onclick=async()=>{
   const headers={Authorization:'Bearer '+el('key').value.trim(),'Content-Type':'application/octet-stream'}
   display.textContent='Verifying access…'
   const access=await fetch('/api/access',{method:'POST',headers})
+  if(access.status>=500)throw Error('Classifier unavailable. Please retry in a moment.')
   if(!access.ok)throw Error('Access denied. Check the owner key.')
   display.textContent='Computing scores…'
   const body=await prepare(file)
   const res=await fetch('/api/predict',{method:'POST',headers,body})
+  if(res.status===422 && (await res.json()).detail==='Silent input')
+   throw Error('The first three seconds are silent. Choose a recording with audible speech.')
+  if(res.status>=500)throw Error('Classifier unavailable. Please retry in a moment.')
   if(!res.ok)throw Error('Inference failed. Check the input and retry.')
   const scores=Object.entries(await res.json()).sort((a,b)=>b[1]-a[1])
   display.textContent='Highest score · '+scores[0][0]

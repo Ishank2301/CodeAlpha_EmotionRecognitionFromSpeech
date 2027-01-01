@@ -13,9 +13,13 @@ The hosted application runs the trained CNN-BiLSTM with attention using LiteRT. 
 3. Measure cold starts, feature extraction and speaker-held-out quality.
 4. Offer a local check for silence, clipping and truncation.
 
+## Validate a release
+
+After preparing the release, install its requirements and `httpx`. From this checkout run `python inference/check_release.py ../speech-release` to exercise the packaged model, reference preprocessing, SQLite scaler, label order, and API error paths. The browser sends 66,150 little-endian float32 samples. Empty or silent audio is rejected before expensive extraction. With Chrome and Python Playwright installed, set SPEECH_LAB_OWNER_KEY privately and run python inference/check_browser.py against the deployment. It checks the exact sample count and byte order using generated noise.
+
 ## Prepare a private deployment
 
-Use a trusted local training environment containing the original H5, fitted scaler, label encoder and training log. The converter checks three inputs against Keras before writing the LiteRT file.
+Use a trusted local training environment containing the original H5, fitted scaler, label encoder and training log. The converter checks three seeded tensors and three synthetic waveform fixtures against Keras before writing the LiteRT file.
 
 ```sh
 python inference/convert.py models/ser_model.h5 ../speech.tflite

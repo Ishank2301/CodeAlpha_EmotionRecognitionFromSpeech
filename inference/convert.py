@@ -13,13 +13,16 @@ print('Flatbuffer bytes',len(lite))
 i=tf.lite.Interpreter(model_content=lite,num_threads=1)
 i.allocate_tensors()
 rng=np.random.default_rng(0)
-for _ in range(3):
- x=rng.normal(size=[1,130,262]).astype('float32')
+from parity import fixtures
+from itertools import chain
+
+random_inputs = (rng.normal(size=[1,130,262]).astype('float32') for _ in range(3))
+for x in chain(random_inputs, fixtures(np.zeros(262), np.ones(262))):
  y=m(x,training=False).numpy()
  i.set_tensor(i.get_input_details()[0]['index'],x)
  i.invoke()
  z=i.get_tensor(i.get_output_details()[0]['index'])
  print('Max error',np.abs(y-z).max(),np.argmax(y),np.argmax(z),flush=True)
- assert np.allclose(y,z,atol=1e-4)
+ np.testing.assert_allclose(y, z, atol=1e-4, rtol=0)
+ assert np.argmax(y) == np.argmax(z)
 Path(sys.argv[2]).write_bytes(lite)
-
