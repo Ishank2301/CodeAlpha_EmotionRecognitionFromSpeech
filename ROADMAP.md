@@ -23,10 +23,12 @@ The phases below are planned. Each exit check must pass before the next phase. P
 
 **Ship one reproducible audio stack**
 
-- [ ] Use a multi-stage Python 3.12 Dockerfile with a wheel builder for the pinned audio packages, a non-root runtime and a writable temporary cache for Numba. Docker Compose should mount a prepared release read-only. Exclude recordings, training pickles and owner keys.
-- [ ] In GitHub Actions run Ruff, `node --test features.test.mjs` and tests for the HTTP waveform contract. Run TensorFlow conversion and `inference/prepare.py` only in a protected training environment with trusted artifacts.
+- [x] Use a multi-stage Python 3.12 Dockerfile with a wheel builder for the pinned audio packages, a non-root runtime and a writable temporary cache for Numba. Docker Compose should mount a prepared release read-only. Exclude recordings, training pickles and owner keys.
+- [x] In GitHub Actions run Ruff, `node --test features.test.mjs` and tests for the HTTP waveform contract. Run TensorFlow conversion and `inference/prepare.py` only in a protected training environment with trusted artifacts.
 
 **Exit check** — Test Vercel preview on a cold process and a second warm request. Verify `/api/metrics`, eight finite scores and independent owner keys. Restore the last compatible model, labels and scaler as a unit on failure.
+
+**Phase 2 delivery** — See [container release](README.md#container-release) for reproducible checks, deployment gates and rollback.
 
 ## Phase 3 · Observability and benchmarking
 

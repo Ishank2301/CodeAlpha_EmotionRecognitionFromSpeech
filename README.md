@@ -264,3 +264,11 @@ Ishank Mishra
 B.Tech Computer Science Engineering
 
 Machine Learning | Deep Learning | AI Development
+
+## Container release
+
+Build the dependency image with `docker compose build`. Set RELEASE_DIR to the absolute directory prepared by `inference/prepare.py` outside the checkout, then run `docker compose up --wait`. UID 10001 needs read access to the prepared directory. Only /tmp is writable. Never mount the parent or its sibling key. Check http://localhost:8000/api/health and /api/metrics.
+
+Push and pull requests check the public packaging without private inputs. Manual dispatch on the default branch requires protected training and inference environments, each with ARTIFACTS pointing to trusted material on separate ephemeral Linux x64 runners labelled `private-ml`. Restrict the runner group to these reviewed workflow jobs. Preinstall the training environment, HTTPX, the pinned inference dependencies, Docker and Vercel CLI. Use an authorized training dataset only. Never upload recordings, crops, training artifacts or keys as workflow artifacts.
+
+The inference runner needs project-scoped Vercel authentication, VERCEL_PROJECT_ID, VERCEL_ORG_ID and separate PREVIEW_KEY_FILE and PRODUCTION_KEY_FILE paths outside the checkout. The publisher replaces only the SQLite credential digest, verifies the preview with synthetic input, then releases the same model to production. Keep the previous deployment and credential available for coordinated rollback. Confirm the key still has authorization before restoring it.
